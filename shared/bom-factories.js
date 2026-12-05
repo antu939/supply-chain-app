@@ -143,11 +143,11 @@
     }
 
     const parts = [];
-    parts.push(`${linkedNodeIds.length} 座已关联销售工厂`);
-    if (batchIds.size > 0) parts.push(`${batchIds.size} 个生产批次`);
-    if (shipmentIds.size > 0) parts.push(`${shipmentIds.size} 笔发运单`);
-    if (laneCount > 0) parts.push(`${laneCount} 条常用方案`);
-    if (factCount > 0) parts.push(`${factCount} 条已确认事实`);
+    parts.push(`${linkedNodeIds.length} linked sales ${linkedNodeIds.length === 1 ? "factory" : "factories"}`);
+    if (batchIds.size > 0) parts.push(`${batchIds.size} production ${batchIds.size === 1 ? "batch" : "batches"}`);
+    if (shipmentIds.size > 0) parts.push(`${shipmentIds.size} ${shipmentIds.size === 1 ? "shipment" : "shipments"}`);
+    if (laneCount > 0) parts.push(`${laneCount} ${laneCount === 1 ? "lane" : "lanes"}`);
+    if (factCount > 0) parts.push(`${factCount} confirmed ${factCount === 1 ? "fact" : "facts"}`);
 
     return {
       hasSalesHistory: true,
@@ -157,7 +157,7 @@
       shipmentCount: shipmentIds.size,
       laneCount,
       factCount,
-      summary: parts.join("、")
+      summary: parts.join(", ")
     };
   }
 
