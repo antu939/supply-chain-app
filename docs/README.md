@@ -1,4 +1,4 @@
-> **Architecture & Overview (Current)** | **[User Manual & Operational Guide →](./USER_MANUAL.md)**
+> **Architecture & Overview (Current)** | **[User Manual & Operational Guide →](../USER_MANUAL.md)**
 # Supply Chain Workbench
 
 > A zero-dependency, local-first supply chain engineering workbench unifying **upstream BOM & compliance traceability**, **downstream deterministic sales & inventory simulation**, and a **privacy-gated, tool-driven AI assistant** with controlled write-back and audit rollback.
