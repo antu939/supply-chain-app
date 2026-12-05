@@ -554,7 +554,6 @@
             <th style="width:148px">Putaway / Sellable</th>
             <th style="width:112px">Status</th>
             <th style="width:82px">Cost</th>
-            <th style="width:62px">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -592,9 +591,8 @@
                 </td>
                 <td><span class="badge ${prog.cls}">${esc(prog.label)}</span></td>
                 <td>${fmtMoney(st.totalCost)}</td>
-                <td><button type="button" class="text-btn" data-dup-shipment="${esc(s.id)}">Clone</button></td>
               </tr>`;
-          }).join("") : `<tr><td colspan="10" class="muted" style="text-align:center;padding:26px">No matching shipments</td></tr>`}
+          }).join("") : `<tr><td colspan="9" class="muted" style="text-align:center;padding:26px">No matching shipments</td></tr>`}
         </tbody>
       </table>`;
   }

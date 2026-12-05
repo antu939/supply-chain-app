@@ -22,19 +22,39 @@
     cancelled: { label: "Cancelled", cls: "subtle" }
   };
 
-  function correctFact(fact, onDispatch) {
-    const date = prompt("Corrected date (YYYY-MM-DD):", fact.date);
-    if (date === null) return;
-    const payload = { date: date.trim() };
-    if (["production_confirmed", "inventory_stocktake", "shipment_dispatched"].includes(fact.kind)) {
-      const qty = prompt("Corrected actual quantity:", String(fact.qty ?? ""));
-      if (qty === null) return;
-      payload.qty = qty;
+  function correctFact(fact, onDispatch, onOpenDialog) {
+    const needsQty = ["production_confirmed", "inventory_stocktake", "shipment_dispatched"].includes(fact.kind);
+    if (typeof onOpenDialog === "function") {
+      onOpenDialog({
+        title: "Amend Confirmed Record",
+        subtitle: `${fact.targetId || ""} · ${fact.kind}`,
+        submitLabel: "Save Amendment",
+        bodyHtml: `
+          <div class="form-grid">
+            <label class="${needsQty ? "" : "span-2"}"><span>Corrected Date</span>
+              <input name="date" type="date" value="${esc(fact.date || "")}" required>
+            </label>
+            ${needsQty ? `
+              <label><span>Corrected Quantity</span>
+                <input name="qty" type="number" min="0" step="any" value="${esc(fact.qty ?? "")}" required>
+              </label>` : ""}
+            <label class="span-2"><span>Amendment Reason</span>
+              <input name="note" value="Receipt update" placeholder="Reason for amendment" required>
+            </label>
+          </div>`,
+        onSubmit(fd) {
+          const payload = {
+            date: String(fd.get("date") || "").trim(),
+            note: String(fd.get("note") || "").trim() || "Receipt update"
+          };
+          if (needsQty) payload.qty = fd.get("qty");
+          const res = onDispatch("event.correct", fact.eventId, payload, { toast: "Correction recorded" });
+          if (res && res.ok === false) throw new Error(res.error || "Failed to record correction");
+          return true;
+        }
+      });
+      return;
     }
-    const reason = prompt("Correction reason:", "Receipt update");
-    if (reason === null) return;
-    payload.note = reason;
-    onDispatch("event.correct", fact.eventId, payload, { toast: "Correction recorded" });
   }
 
   function renderPanel(panelEl, ctx) {
@@ -47,6 +67,7 @@
       panel,
       onClose,
       onDispatch,
+      onOpenDialog,
       onOpenNewShipment,
       onOpenNewLane,
       onSyncBom,
@@ -97,7 +118,7 @@
             </div>
             <div class="ship-step-foot">
               <span class="muted small">Planned ${esc(plannedDate || "—")}${estimatedDate && estimatedDate !== plannedDate ? ` · Est ${esc(estimatedDate)}` : ""}</span>
-              <button type="button" class="text-btn" data-confirm-ms="${kind}" data-default-date="${esc(actualDate || estimatedDate || simulation.today)}">
+              <button type="button" class="text-btn" data-confirm-ms="${kind}" data-ms-title="${esc(title)}" data-default-date="${esc(actualDate || estimatedDate || simulation.today)}">
                 ${actualDate ? "Correct / Amend" : "Confirm Actual"}
               </button>
             </div>
@@ -126,10 +147,10 @@
               <strong>Overdue by ${st.overdueDays}d — confirmation required</strong>
             </div>` : ""}
 
+          ${!isFact ? `
           <div class="panel-actions">
-            <button type="button" class="btn small" data-insp="dup-shp">Clone Shipment</button>
-            ${!isFact ? `<button type="button" class="btn small ghost danger" data-insp="cancel-shp">Cancel Shipment</button>` : ""}
-          </div>
+            <button type="button" class="btn small ghost danger" data-insp="cancel-shp">Cancel Shipment</button>
+          </div>` : ""}
 
           <section class="panel-section">
             <div class="panel-section-head"><h3>Progress & Milestones</h3></div>
@@ -238,25 +259,65 @@
       panelEl.querySelectorAll("[data-confirm-ms]").forEach(btn => {
         btn.addEventListener("click", () => {
           const kind = btn.dataset.confirmMs;
+          const msTitle = btn.dataset.msTitle || kind;
           const fact = WM.findEffectiveFact(workspace, shp.id, kind);
           if (fact) {
-            correctFact(fact, onDispatch);
+            correctFact(fact, onDispatch, onOpenDialog);
             return;
           }
-          const val = prompt("Enter actual date (YYYY-MM-DD):", btn.dataset.defaultDate);
-          if (val === null) return;
-          onDispatch("event.record", shp.id, { kind, date: val.trim(), qty: shp.qty, note: "Actual confirmed" }, { toast: "Actual date confirmed" });
+          if (typeof onOpenDialog === "function") {
+            onOpenDialog({
+              title: "Confirm Actual Milestone",
+              subtitle: `${shp.code} · ${msTitle}`,
+              submitLabel: "Confirm Actual",
+              bodyHtml: `
+                <div class="form-grid">
+                  <label class="span-2"><span>Actual Date</span>
+                    <input name="date" type="date" value="${esc(btn.dataset.defaultDate || simulation.today)}" required>
+                  </label>
+                  <label class="span-2"><span>Note</span>
+                    <input name="note" value="Actual confirmed" placeholder="Optional confirmation note">
+                  </label>
+                </div>`,
+              onSubmit(fd) {
+                const dateVal = String(fd.get("date") || "").trim();
+                const noteVal = String(fd.get("note") || "").trim() || "Actual confirmed";
+                const res = onDispatch("event.record", shp.id, { kind, date: dateVal, qty: shp.qty, note: noteVal }, { toast: "Actual date confirmed" });
+                if (res && res.ok === false) throw new Error(res.error || "Failed to confirm milestone");
+                return true;
+              }
+            });
+          }
         });
       });
 
       panelEl.querySelector("[data-insp='add-stopover']")?.addEventListener("click", () => {
-        const port = prompt("Stopover port name:", "");
-        if (!port || !port.trim()) return;
-        const dt = prompt("Date (YYYY-MM-DD, optional):", "");
-        if (dt === null) return;
-        onDispatch("shipment.update", shp.id, {
-          stopoverPorts: [...stopovers, { port: port.trim(), plannedDate: dt.trim() || null, actualDate: null, note: "" }]
-        }, { toast: `Added ${port.trim()}` });
+        if (typeof onOpenDialog === "function") {
+          onOpenDialog({
+            title: "Add Stopover Port",
+            subtitle: `${shp.code} · Optional transit call (event only)`,
+            submitLabel: "Add Stopover",
+            bodyHtml: `
+              <div class="form-grid">
+                <label class="span-2"><span>Stopover Port Name</span>
+                  <input name="port" placeholder="e.g. Port of Singapore" required>
+                </label>
+                <label class="span-2"><span>Planned Date (optional)</span>
+                  <input name="date" type="date">
+                </label>
+              </div>`,
+            onSubmit(fd) {
+              const port = String(fd.get("port") || "").trim();
+              if (!port) throw new Error("Enter a stopover port name");
+              const dt = String(fd.get("date") || "").trim() || null;
+              const res = onDispatch("shipment.update", shp.id, {
+                stopoverPorts: [...stopovers, { port, plannedDate: dt, actualDate: null, note: "" }]
+              }, { toast: `Added ${port}` });
+              if (res && res.ok === false) throw new Error(res.error || "Failed to add stopover port");
+              return true;
+            }
+          });
+        }
       });
 
       panelEl.querySelectorAll("[data-del-stopover]").forEach(btn => {
@@ -264,10 +325,6 @@
           const idx = Number(btn.dataset.delStopover);
           onDispatch("shipment.update", shp.id, { stopoverPorts: stopovers.filter((_, i) => i !== idx) }, { toast: "Stopover port removed" });
         });
-      });
-
-      panelEl.querySelector("[data-insp='dup-shp']")?.addEventListener("click", () => {
-        onDispatch("shipment.duplicate", shp.id, { departDate: TS.addDaysToIso(simulation.today, 3) }, { toast: `Cloned ${shp.code}` });
       });
 
       panelEl.querySelector("[data-insp='cancel-shp']")?.addEventListener("click", () => {
@@ -345,11 +402,26 @@
       });
 
       panelEl.querySelector("[data-insp='record-stocktake']")?.addEventListener("click", () => {
-        const qtyStr = prompt(`${node.name} — Actual sellable inventory today (${simulation.today}):`, String(Math.round(todaySnap.endingAvailable || 0)));
-        if (qtyStr === null) return;
-        onDispatch("event.record", node.id, {
-          kind: "inventory_stocktake", date: simulation.today, qty: qtyStr, note: "Stocktake adjustment"
-        }, { toast: "Stocktake inventory updated" });
+        if (typeof onOpenDialog === "function") {
+          onOpenDialog({
+            title: "Stocktake Sellable Inventory",
+            subtitle: `${node.name} · ${simulation.today}`,
+            submitLabel: "Record Stocktake",
+            bodyHtml: `
+              <div class="form-grid">
+                <label class="span-2"><span>Actual Sellable Inventory Today</span>
+                  <input name="qty" type="number" min="0" step="any" value="${Math.round(todaySnap.endingAvailable || 0)}" required>
+                </label>
+              </div>`,
+            onSubmit(fd) {
+              const res = onDispatch("event.record", node.id, {
+                kind: "inventory_stocktake", date: simulation.today, qty: fd.get("qty"), note: "Stocktake adjustment"
+              }, { toast: "Stocktake inventory updated" });
+              if (res && res.ok === false) throw new Error(res.error || "Failed to record stocktake");
+              return true;
+            }
+          });
+        }
       });
 
       panelEl.querySelector("[data-insp='delete-node']")?.addEventListener("click", () => {
@@ -440,9 +512,26 @@
         });
       });
       panelEl.querySelector("[data-insp='confirm-batch']")?.addEventListener("click", () => {
-        const q = prompt("Actual completed quantity:", String(Math.round(bs?.computedQty || 0)));
-        if (q === null) return;
-        onDispatch("event.record", bat.id, { kind: "production_confirmed", date: bat.endDate, qty: q, note: "Completion confirmed" }, { toast: "Batch completion confirmed" });
+        if (typeof onOpenDialog === "function") {
+          onOpenDialog({
+            title: "Confirm Batch Completion",
+            subtitle: `${bat.code} · Completion Date ${bat.endDate}`,
+            submitLabel: "Confirm Completion",
+            bodyHtml: `
+              <div class="form-grid">
+                <label class="span-2"><span>Actual Completed Quantity</span>
+                  <input name="qty" type="number" min="0" step="any" value="${Math.round(bs?.computedQty || 0)}" required>
+                </label>
+              </div>`,
+            onSubmit(fd) {
+              const res = onDispatch("event.record", bat.id, {
+                kind: "production_confirmed", date: bat.endDate, qty: fd.get("qty"), note: "Completion confirmed"
+              }, { toast: "Batch completion confirmed" });
+              if (res && res.ok === false) throw new Error(res.error || "Failed to confirm batch completion");
+              return true;
+            }
+          });
+        }
       });
       panelEl.querySelector("[data-insp='delete-batch']")?.addEventListener("click", () => {
         const r = onDispatch("batch.delete", bat.id, {}, { toast: "Batch deleted" });
@@ -575,7 +664,7 @@
         btn.addEventListener("click", () => {
           const eid = btn.dataset.correctFact;
           const orig = workspace.facts.find(x => x.eventId === eid);
-          if (orig) correctFact(orig, onDispatch);
+          if (orig) correctFact(orig, onDispatch, onOpenDialog);
         });
       });
     }

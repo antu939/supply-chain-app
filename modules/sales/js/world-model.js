@@ -373,7 +373,7 @@
     const TS = getTS();
     const duration = { transitDays, customsWaitDays, putawayDays };
     const milestones = { departActualDate: actuals.departActualDate ?? null };
-    let previous = milestones.departActualDate ?? TS.requireDate(departDate, "发运日期");
+    let previous = milestones.departActualDate ?? TS.requireDate(departDate, "Dispatch date");
     for (const [planField, actualField, , daysField] of SCHEDULE_STAGES) {
       const days = TS.requireDays(duration[daysField] === undefined ? 0 : duration[daysField], daysField);
       const planned = overrides[planField] === undefined ? TS.addDaysToIso(previous, days) : TS.requireDate(overrides[planField], planField);
@@ -395,7 +395,7 @@
   function migrateV1ToV2(v1Raw, backupKey) {
     const TS = getTS();
     const base = v1Raw.scenarios?.BASE || Object.values(v1Raw.scenarios || {})[0];
-    if (!base) throw new Error("旧版文件缺少 BASE 计划数据，无法迁移");
+    if (!base) throw new Error("Legacy file is missing BASE plan data and cannot be migrated");
 
     const anchorDate = v1Raw.startDate === undefined ? TS.todayLocalIso()
       : TS.requireDate(v1Raw.startDate, "V1.startDate");
@@ -530,7 +530,7 @@
           batchId: batches[s.batchId] ? s.batchId : null,
           qty: legacyNumber(s.qty, "shipment.qty", undefined, (v, f) => {
             const qty = TS.requireNumber(v, f);
-            if (qty <= 0) throw new Error("V1.shipment.qty：发运数量必须大于 0");
+            if (qty <= 0) throw new Error("V1.shipment.qty: Shipment quantity must be greater than 0");
             return qty;
           }),
           departDate,
@@ -584,17 +584,17 @@
     const shpCount = Object.keys(incompatibleShipments).length;
     const messages = [];
     if (Object.keys(v1Raw.scenarios || {}).length > 1) {
-      messages.push(`已收敛多情景模型，仅保留原正式计划 BASE 作为当前唯一业务计划。`);
+      messages.push("Consolidated multi-scenario model: kept BASE as the single active business plan.");
     }
     if (bufCount > 0 || shpCount > 0) {
-      messages.push(`V0.2 不再建立中转仓库存模型：已将 ${bufCount} 个旧中转仓与 ${shpCount} 笔经中转仓的旧发运记录完整归档至 legacyArchive（未静默丢弃），请核对并按工厂→市场直发重新录入需要保留的发运。`);
+      messages.push(`Intermediate hub inventory is no longer modeled: archived ${bufCount} legacy buffer hubs and ${shpCount} hub-routed shipments to legacyArchive. Please review and re-enter any active factory-to-market direct shipments.`);
     }
 
     return {
       format: WORLD_FORMAT,
       version: WORLD_VERSION,
       workspaceId: v1Raw.worldId || genId("ws"),
-      name: v1Raw.name || "Sales 供应链业务计划",
+      name: v1Raw.name || "Sales Supply Chain Plan",
       dataSourceMode: v1Raw.isDemoData ? "demo" : "live",
       inventoryAnchorDate: anchorDate,
       viewHorizonDays: v1Raw.viewHorizonDays === undefined ? 30
@@ -679,7 +679,7 @@
   }
 
   function getBatchQuantity(workspace, batch) {
-    if (batch.qtyOverride != null) return getTS().requireNumber(batch.qtyOverride, "批次数量 (qtyOverride)");
+    if (batch.qtyOverride != null) return getTS().requireNumber(batch.qtyOverride, "Batch quantity (qtyOverride)");
     const curve = findNodeCurve(workspace, batch.sourceNodeId, "production");
     return curve ? getTS().integrateCurveByDates(curve, batch.startDate, batch.endDate) : 0;
   }
@@ -773,7 +773,7 @@
         );
         if (!next || protectedBatchChanged || shipmentActualsChanged
           || identityFields[collection].some(field => !sameValue(prior[field], next[field]))) {
-          throw new Error(`「${prior.code || prior.name || id}」关联已确认业务事实，无法删除或改写历史；请使用事实账本更正或在 BOM 中归档关联工厂`);
+          throw new Error(`"${prior.code || prior.name || id}" has confirmed operational records and cannot be deleted or overwritten; amend via the Fact Ledger or archive the linked factory in BOM.`);
         }
       }
     }
@@ -785,29 +785,29 @@
       const entity = Object.hasOwn(workspace[collection], id) && workspace[collection][id];
       if (!entity || (kind && entity.kind !== kind)) missing.add(JSON.stringify([owner, collection, id, kind]));
     }
-    if (workspace.activeProductId) check("当前产品", "products", workspace.activeProductId);
-    for (const curve of Object.values(workspace.curves)) check(`曲线 ${curve.id}`, "nodes", curve.targetNodeId);
+    if (workspace.activeProductId) check("Active product", "products", workspace.activeProductId);
+    for (const curve of Object.values(workspace.curves)) check(`Curve ${curve.id}`, "nodes", curve.targetNodeId);
     for (const lane of Object.values(workspace.lanes)) {
-      check(`物流方案 ${lane.id}`, "nodes", lane.fromNodeId, "source");
-      check(`物流方案 ${lane.id}`, "nodes", lane.toNodeId, "market");
+      check(`Lane ${lane.id}`, "nodes", lane.fromNodeId, "source");
+      check(`Lane ${lane.id}`, "nodes", lane.toNodeId, "market");
     }
     for (const batch of Object.values(workspace.batches)) {
-      check(`批次 ${batch.id}`, "nodes", batch.sourceNodeId, "source");
-      if (batch.productId) check(`批次 ${batch.id}`, "products", batch.productId);
+      check(`Batch ${batch.id}`, "nodes", batch.sourceNodeId, "source");
+      if (batch.productId) check(`Batch ${batch.id}`, "products", batch.productId);
     }
     for (const shipment of Object.values(workspace.shipments)) {
-      check(`发运 ${shipment.id}`, "nodes", shipment.fromNodeId, "source");
-      check(`发运 ${shipment.id}`, "nodes", shipment.toNodeId, "market");
-      if (shipment.batchId) check(`发运 ${shipment.id}`, "batches", shipment.batchId);
-      if (shipment.laneId) check(`发运 ${shipment.id}`, "lanes", shipment.laneId);
-      if (shipment.productId) check(`发运 ${shipment.id}`, "products", shipment.productId);
+      check(`Shipment ${shipment.id}`, "nodes", shipment.fromNodeId, "source");
+      check(`Shipment ${shipment.id}`, "nodes", shipment.toNodeId, "market");
+      if (shipment.batchId) check(`Shipment ${shipment.id}`, "batches", shipment.batchId);
+      if (shipment.laneId) check(`Shipment ${shipment.id}`, "lanes", shipment.laneId);
+      if (shipment.productId) check(`Shipment ${shipment.id}`, "products", shipment.productId);
     }
     for (const fact of workspace.facts || []) {
       const collection = fact && factTargetCollection(fact.kind);
       if (!collection) continue;
       if (collection === "nodes" && workspace.legacyArchive?.removedBuffers?.[fact.targetId]) continue;
       if (collection === "shipments" && workspace.legacyArchive?.incompatibleShipments?.[fact.targetId]) continue;
-      check(`事实 ${fact.eventId}`, collection, fact.targetId);
+      check(`Fact ${fact.eventId}`, collection, fact.targetId);
     }
     return missing;
   }
@@ -819,7 +819,7 @@
     for (const key of nextMissing) {
       if (priorMissing.has(key)) continue;
       const [owner, , id] = JSON.parse(key);
-      throw new Error(`${owner} 引用的实体「${id}」不存在，操作已取消`);
+      throw new Error(`Entity "${id}" referenced by ${owner} does not exist; operation cancelled.`);
     }
   }
 
@@ -834,7 +834,7 @@
       && (getTS().addDaysToIso(date, batch.extraWaitDays ?? 0) !== batch.availableDate
         || (qty != null && qty !== getBatchQuantity(workspace, batch)));
     if (changedShip || changedBatch) {
-      throw new Error("已有历史实绩，请先按原值登记事实，再通过事实账本更正");
+      throw new Error("Historical actuals already exist; record the original value first, then amend via the Fact Ledger.");
     }
   }
 
@@ -845,36 +845,36 @@
     const hasHistory = hasArchive || before.facts.length || Object.values(before.shipments).some(hasShipmentActuals)
       || Object.values(before.batches).some(batch => batch.status === "confirmed");
     if (hasHistory && (after.dataSourceMode === "demo" || before.workspaceId !== after.workspaceId)) {
-      throw new Error("当前工作区含已确认业务历史，请使用本工作区完整的业务备份恢复");
+      throw new Error("Current workspace has confirmed operational history; restore using a full backup of this workspace.");
     }
     if (before.facts.some((fact, index) => !sameValue(fact, after.facts[index]))) {
-      throw new Error("替换工作区会移除或覆盖已确认事实，请使用包含完整事实历史的备份");
+      throw new Error("Replacing the workspace would remove or overwrite confirmed facts; use a backup containing full fact history.");
     }
     if (hasArchive && archiveCollections.some(key => Object.entries(before.legacyArchive[key] || {})
       .some(([id, record]) => !sameValue(record, after.legacyArchive?.[key]?.[id])))) {
-      throw new Error("替换工作区会移除或覆盖已归档的历史记录");
+      throw new Error("Replacing the workspace would remove or overwrite archived historical records.");
     }
     if (hasHistory) {
       const eventIds = new Set(before.facts.filter(Boolean).map(fact => fact.eventId));
       const effective = new Map(getEffectiveFacts(before).map(fact => [factKey(fact), fact]));
       for (const fact of after.facts.slice(before.facts.length)) {
         if (!fact?.eventId || eventIds.has(fact.eventId)) {
-          throw new Error("备份中的新增事实事件 ID 无效或重复");
+          throw new Error("New fact event ID in backup is invalid or duplicated.");
         }
         if (!factTargetCollection(fact.kind) || getTS().parseIsoDateUtc(fact.date) === null
           || (fact.qty == null ? fact.kind === "inventory_stocktake"
             : !Number.isFinite(fact.qty) || fact.qty < 0 || (fact.kind === "shipment_dispatched" && fact.qty === 0))) {
-          throw new Error("备份中的新增事实日期或数量无效");
+          throw new Error("New fact date or quantity in backup is invalid.");
         }
         const key = factKey(fact);
         if (fact.supersedesEventId) {
           const original = [...effective.values()].find(prior => prior.eventId === fact.supersedesEventId);
           if (!original || original.kind !== fact.kind || original.targetId !== fact.targetId) {
-            throw new Error("备份中的事实更正链无效");
+            throw new Error("Fact amendment chain in backup is invalid.");
           }
           effective.delete(factKey(original));
         }
-        if (effective.has(key)) throw new Error("备份中的事实绕过了台账更正");
+        if (effective.has(key)) throw new Error("Fact in backup bypasses ledger amendment.");
         if (!fact.supersedesEventId) assertLegacyFactValues(before, fact.kind, fact.targetId, fact.date, fact.qty);
         effective.set(key, fact);
         eventIds.add(fact.eventId);
@@ -888,7 +888,7 @@
   }
 
   function assertDateOrder(previous, date, field) {
-    if (previous && date < previous) throw new Error(`${field}：日期不得早于上一里程碑 (${previous})`);
+    if (previous && date < previous) throw new Error(`${field}: date cannot be earlier than the previous milestone (${previous})`);
   }
 
   // Check newly supplied estimates against the latest known preceding stage.
@@ -907,7 +907,7 @@
   }
 
   function requireShapeAnchors(anchors) {
-    if (!Array.isArray(anchors)) throw new Error("shapeAnchors：应为数组");
+    if (!Array.isArray(anchors)) throw new Error("shapeAnchors: must be an array");
     const TS = getTS();
     return anchors.map((anchor, i) => ({
       t: TS.requireNumber(anchor?.t, `shapeAnchors[${i}].t`, { max: 1 }),
@@ -916,20 +916,20 @@
   }
 
   function readStopoverPorts(ports) {
-    if (!Array.isArray(ports)) throw new Error("停靠港应为列表");
+    if (!Array.isArray(ports)) throw new Error("Stopover ports must be a list");
     return ports.map((port, index) => {
       if (typeof port?.port !== "string" || !port.port.trim()) {
-        throw new Error(`停靠港 ${index + 1}：请填写港口名称`);
+        throw new Error(`Stopover port ${index + 1}: enter a port name`);
       }
       for (const field of ["plannedDate", "actualDate"]) {
-        if (port[field] != null) getTS().requireDate(port[field], `停靠港 ${index + 1}.${field}`);
+        if (port[field] != null) getTS().requireDate(port[field], `Stopover port ${index + 1}.${field}`);
       }
       return { ...port };
     });
   }
 
   function requireMode(mode) {
-    if (!TRANSPORT_MODES.some(item => item.key === mode)) throw new Error("运输方式无效");
+    if (!TRANSPORT_MODES.some(item => item.key === mode)) throw new Error("Invalid transport mode");
     return mode;
   }
 
@@ -938,15 +938,15 @@
   function assertBusinessData(w, { projected = false } = {}) {
     const TS = getTS();
     function record(value, path) {
-      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${path}：应为对象`);
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${path}: must be an object`);
       return value;
     }
     function list(value, path) {
-      if (!Array.isArray(value)) throw new Error(`${path}：应为数组`);
+      if (!Array.isArray(value)) throw new Error(`${path}: must be an array`);
       return value;
     }
     function num(value, path, read = TS.requireNumber) {
-      if (typeof value !== "number") throw new Error(`${path}：应为数字`);
+      if (typeof value !== "number") throw new Error(`${path}: must be a number`);
       return read(value, path);
     }
     function fields(obj, path, keys, read, nullable = false) {
@@ -964,7 +964,7 @@
     function intervalsDoNotOverlap(items, path) {
       const sorted = items.slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
       for (let i = 1; i < sorted.length; i++) {
-        if (sorted[i].startDate < sorted[i - 1].endDate) throw new Error(`${path}：区间不可重叠`);
+        if (sorted[i].startDate < sorted[i - 1].endDate) throw new Error(`${path}: intervals cannot overlap`);
       }
     }
     function sequence(obj, start, keys, path) {
@@ -978,7 +978,7 @@
     function interval(obj, path) {
       TS.requireDate(obj.startDate, `${path}.startDate`);
       TS.requireDate(obj.endDate, `${path}.endDate`);
-      if (obj.endDate <= obj.startDate) throw new Error(`${path}.endDate：结束日期必须晚于起始日期`);
+      if (obj.endDate <= obj.startDate) throw new Error(`${path}.endDate: end date must be later than start date`);
     }
     if (w.inventoryAnchorDate !== undefined) TS.requireDate(w.inventoryAnchorDate, "inventoryAnchorDate");
     fields(w, "workspace", ["viewHorizonDays"], (v, f) => TS.requireHorizon(v, f, 180));
@@ -992,7 +992,7 @@
     for (const [id, n] of Object.entries(record(w.nodes ?? {}, "nodes"))) {
       const path = `nodes.${id}`;
       record(n, path);
-      if (n.kind !== "source" && n.kind !== "market") throw new Error(`${path}：仅支持工厂与目标市场`);
+      if (n.kind !== "source" && n.kind !== "market") throw new Error(`${path}: only factories and target markets are supported`);
       fields(n, path, ["initialInventory", "mapX", "mapY"]);
       if (n.marketPolicy !== undefined) {
         const policy = record(n.marketPolicy, `${path}.marketPolicy`);
@@ -1012,12 +1012,12 @@
       const path = `curves.${id}`;
       record(curve, path);
       if (curve.kind === "capacity") continue; // Deprecated V1/V2 curve, removed by the loader.
-      if (!["production", "demand"].includes(curve.kind)) throw new Error(`${path}.kind：曲线类型无效`);
+      if (!["production", "demand"].includes(curve.kind)) throw new Error(`${path}.kind: invalid curve type`);
       fields(curve, path, ["horizonDays"], (v, f) => TS.requireHorizon(v, f, 365));
       const pointDates = new Set();
       for (const [i, point] of list(curve.points ?? [], `${path}.points`).entries()) {
         TS.requireDate(point?.date, `${path}.points[${i}].date`);
-        if (pointDates.has(point.date)) throw new Error(`${path}.points[${i}].date：控制点日期重复`);
+        if (pointDates.has(point.date)) throw new Error(`${path}.points[${i}].date: duplicate control point date`);
         pointDates.add(point.date);
         num(point.rate, `${path}.points[${i}].rate`);
       }
@@ -1037,7 +1037,7 @@
       const actualDates = new Set();
       for (const [i, actual] of list(curve.importedDailyActuals ?? [], `${path}.importedDailyActuals`).entries()) {
         TS.requireDate(actual?.date, `${path}.importedDailyActuals[${i}].date`);
-        if (actualDates.has(actual.date)) throw new Error(`${path}.importedDailyActuals[${i}].date：实绩日期重复`);
+        if (actualDates.has(actual.date)) throw new Error(`${path}.importedDailyActuals[${i}].date: duplicate actual date`);
         actualDates.add(actual.date);
         num(actual.qty, `${path}.importedDailyActuals[${i}].qty`);
       }
@@ -1057,7 +1057,7 @@
       if (batch.status !== "confirmed" && !productionFactTargets.has(id)) {
         const expected = TS.addDaysToIso(batch.endDate, batch.extraWaitDays ?? 0);
         if (batch.availableDate !== undefined && batch.availableDate !== expected) {
-          throw new Error(`${path}.availableDate：应为批次结束日期加等待天数 (${expected})`);
+          throw new Error(`${path}.availableDate: must equal batch end date plus wait days (${expected})`);
         }
       }
     }
@@ -1127,7 +1127,7 @@
     for (const [i, fact] of list(w.facts ?? [], "facts").entries()) {
       const path = `facts[${i}]`;
       record(fact, path);
-      if (!factTargetCollection(fact.kind)) throw new Error(`${path}.kind：事实类型无效`);
+      if (!factTargetCollection(fact.kind)) throw new Error(`${path}.kind: invalid fact type`);
       TS.requireDate(fact.date, `${path}.date`);
       if (fact.qty !== undefined || fact.kind === "inventory_stocktake") {
         num(fact.qty, `${path}.qty`, (v, f) => TS.requireQuantity(v, f, fact.kind === "shipment_dispatched"));
@@ -1142,13 +1142,13 @@
   function validateWorkspace(raw, options) {
     const TS = getTS();
     if (!raw || typeof raw !== "object" || raw.format !== WORLD_FORMAT) {
-      throw new Error("请选择本工作台导出的供应链 JSON 备份文件（format: sc-sales-world）");
+      throw new Error("Please select a valid Sales JSON backup file (format: sc-sales-world)");
     }
     if (raw.version === 1 || (raw.scenarios && raw.scenarios.BASE)) {
       return validateWorkspace(migrateV1ToV2(raw, options?.backupKey || null));
     }
     if (raw.version !== 2) {
-      throw new Error(`不支持的备份版本：v${raw.version}`);
+      throw new Error(`Unsupported backup version: v${raw.version}`);
     }
     assertBusinessData(raw);
     const w = clone(raw);

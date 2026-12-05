@@ -271,6 +271,8 @@
     `;
     dialogSubmitHandler = onSubmit || null;
     if (!dlg.open) dlg.showModal();
+    const firstInput = $("#dialogBody input, #dialogBody select, #dialogBody textarea");
+    if (firstInput) setTimeout(() => firstInput.focus(), 0);
   }
 
   function closeDialog() {
@@ -836,7 +838,6 @@
               ${lanes.map(l => `<option value="${l.id}" ${initLane?.id === l.id ? "selected" : ""}>${esc(l.name)} · ${l.defaultTransitDays}d</option>`).join("")}
             </select>
           </label>
-          ${lastShp ? `<button type="button" class="btn small" style="align-self:flex-end" data-copy-last-shp="1">Clone ${esc(lastShp.code)}</button>` : ""}
         </div>
 
         <div class="form-grid" style="margin-top:12px">
@@ -906,21 +907,6 @@
       setVal("putawayDays", l.defaultPutawayDays);
       setVal("originPort", l.defaultOriginPort);
       setVal("destinationPort", l.defaultDestinationPort);
-    });
-    form.querySelector("[data-copy-last-shp]")?.addEventListener("click", () => {
-      if (!lastShp) return;
-      setVal("fromNodeId", lastShp.fromNodeId);
-      setVal("toNodeId", lastShp.toNodeId);
-      setVal("mode", lastShp.mode);
-      setVal("carrier", lastShp.carrier);
-      setVal("transitDays", lastShp.transitDays);
-      setVal("fixedCost", lastShp.fixedCost);
-      setVal("unitCost", lastShp.unitCost);
-      setVal("customsWaitDays", lastShp.customsWaitDays);
-      setVal("putawayDays", lastShp.putawayDays);
-      setVal("originPort", lastShp.originPort);
-      setVal("destinationPort", lastShp.destinationPort);
-      setVal("qty", lastShp.qty);
     });
   }
 
@@ -1124,6 +1110,7 @@
       panel: ui.panel,
       onClose: () => { ui.panel = null; renderDrawer(); },
       onDispatch: (type, tid, payload, o) => dispatch(type, tid, payload, o),
+      onOpenDialog: opts => openDialog(opts),
       onOpenNewShipment: pre => openNewShipmentDialog(pre),
       onOpenNewLane: id => openLaneDialog(id),
       onOpenBomDrawer: () => { ui.panel = { kind: "bom" }; renderDrawer(); },
@@ -1151,10 +1138,22 @@
       onEditMfgCost: () => {
         const prod = workspace.products[workspace.activeProductId];
         if (!prod) { openProductSkuDialog(); return; }
-        const v = prompt(`Set unit manufacturing cost ($) for "${prod.name}":`, String(prod.unitManufacturingCost));
-        if (v !== null) {
-          dispatch("workspace.settings.update", "", { unitManufacturingCost: v }, { toast: "Unit manufacturing cost updated" });
-        }
+        openDialog({
+          title: "Set Unit Manufacturing Cost",
+          subtitle: prod.name,
+          submitLabel: "Save Cost",
+          bodyHtml: `
+            <div class="form-grid">
+              <label class="span-2"><span>Unit Manufacturing Cost ($)</span>
+                <input name="unitManufacturingCost" type="number" min="0" step="any" value="${prod.unitManufacturingCost ?? 0}" required>
+              </label>
+            </div>`,
+          onSubmit(fd) {
+            const res = dispatch("workspace.settings.update", "", { unitManufacturingCost: fd.get("unitManufacturingCost") }, { toast: "Unit manufacturing cost updated" });
+            if (res && res.ok === false) throw new Error(res.error || "Failed to update cost");
+            return true;
+          }
+        });
       }
     });
   }
@@ -1191,13 +1190,6 @@
     }
 
     // Open contextual drawer without touching #main scroll!
-    const dupShpBtn = ev.target.closest("[data-dup-shipment]");
-    if (dupShpBtn) {
-      ev.stopPropagation();
-      dispatch("shipment.duplicate", dupShpBtn.dataset.dupShipment, { departDate: TS.addDaysToIso(currentSim.today, 3) }, { toast: "Shipment cloned" });
-      return;
-    }
-
     const shipBatchBtn = ev.target.closest("[data-quick-ship-batch]");
     if (shipBatchBtn) {
       ev.stopPropagation();
@@ -1285,11 +1277,24 @@
       const node = workspace.nodes[nid];
       if (!node) return;
       const snap = currentSim.nodeDaily[nid]?.[currentSim.todayIdx] || {};
-      const qtyStr = prompt(`${node.name} — Actual available inventory today (${currentSim.today}):`, String(Math.round(snap.endingAvailable || 0)));
-      if (qtyStr === null) return;
-      dispatch("event.record", nid, {
-        kind: "inventory_stocktake", date: currentSim.today, qty: qtyStr, note: "Stocktake adjustment"
-      }, { toast: "Stocktake inventory updated" });
+      openDialog({
+        title: "Stocktake Available Inventory",
+        subtitle: `${node.name} · ${currentSim.today}`,
+        submitLabel: "Record Stocktake",
+        bodyHtml: `
+          <div class="form-grid">
+            <label class="span-2"><span>Actual Available Inventory Today</span>
+              <input name="qty" type="number" min="0" step="any" value="${Math.round(snap.endingAvailable || 0)}" required>
+            </label>
+          </div>`,
+        onSubmit(fd) {
+          const res = dispatch("event.record", nid, {
+            kind: "inventory_stocktake", date: currentSim.today, qty: fd.get("qty"), note: "Stocktake adjustment"
+          }, { toast: "Stocktake inventory updated" });
+          if (res && res.ok === false) throw new Error(res.error || "Failed to record stocktake");
+          return true;
+        }
+      });
       return;
     }
 
