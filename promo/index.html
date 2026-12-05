@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Supply Chain Workbench — Motion Film</title>
+  <meta name="description" content="Supply Chain Workbench — 44-second zero-dependency HTML5 Canvas & Web Audio motion film.">
+  <meta property="og:title" content="Supply Chain Workbench — Motion Film">
+  <meta property="og:description" content="A 44-second pure HTML5 Canvas & Web Audio motion film for Supply Chain Workbench.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none'%3E%3Crect width='18' height='18' rx='3.5' fill='%230047AB'/%3E%3Crect x='2.5' y='2.5' width='5.2' height='5.2' rx='1.3' stroke='%23FFFFFF' stroke-width='1.4'/%3E%3Crect x='10.3' y='2.5' width='5.2' height='5.2' rx='1.3' stroke='%23FFFFFF' stroke-width='1.4'/%3E%3Crect x='2.5' y='10.3' width='5.2' height='5.2' rx='1.3' stroke='%23FFFFFF' stroke-width='1.4'/%3E%3Ccircle cx='12.9' cy='12.9' r='2.6' stroke='%23FFFFFF' stroke-width='1.4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="promo.css">
+</head>
+<body>
+  <main class="theater" id="theater">
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="stage" width="1920" height="1080" aria-label="Supply Chain Workbench 44-second promotional animation"></canvas>
+
+      <!-- Finale interactive overlay: clicking the brand logo / title opens the GitHub repository -->
+      <a
+        id="finaleRepoLink"
+        class="finale-repo-link"
+        href="https://github.com/antu939/supply-chain-app"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Open Supply Chain Workbench GitHub repository"
+        aria-hidden="true"
+        tabindex="-1"
+      >
+        <span class="finale-logo-ring" aria-hidden="true"></span>
+        <span class="finale-cta">
+          <span>GITHUB.COM/ANTU939/SUPPLY-CHAIN-APP</span>
+          <span class="finale-cta-arrow" aria-hidden="true">↗</span>
+        </span>
+      </a>
+
+      <!-- Auto-hiding minimal theater controls -->
+      <div class="controls" id="controls" role="region" aria-label="Playback Controls">
+        <div class="controls-top">
+          <div class="controls-left">
+            <button type="button" class="ctrl-btn ctrl-primary" id="btnPlay" title="Play / Pause (Space)" aria-label="Play or Pause">
+              <svg id="iconPause" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+                <rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/>
+                <rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/>
+              </svg>
+              <svg id="iconPlay" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" class="hidden">
+                <path d="M4 2.5L13.5 8L4 13.5V2.5Z"/>
+              </svg>
+            </button>
+            <button type="button" class="ctrl-btn" id="btnRestart" title="Restart (R)" aria-label="Restart">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6"/>
+                <path d="M3 2.8V6h3.2"/>
+              </svg>
+            </button>
+            <span class="timecode" id="timecode">00:00.0 / 00:44.0</span>
+            <span class="act-badge" id="actBadge">01 // LINE</span>
+          </div>
+
+          <div class="controls-right">
+            <button type="button" class="ctrl-btn" id="btnMute" title="Mute / Unmute Audio (M)" aria-label="Mute or Unmute">
+              <svg id="iconSoundOn" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.5 6h2.6L8.5 3v10L5.1 10H2.5V6z"/>
+                <path d="M11 5.5a3.5 3.5 0 0 1 0 5"/>
+                <path d="M13 3.8a6 6 0 0 1 0 8.4"/>
+              </svg>
+              <svg id="iconSoundOff" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="hidden">
+                <path d="M2.5 6h2.6L8.5 3v10L5.1 10H2.5V6z"/>
+                <path d="M11 6l3.5 4M14.5 6L11 10"/>
+              </svg>
+            </button>
+            <button type="button" class="ctrl-pill" id="btnSpeed" title="Toggle Playback Speed">1.0×</button>
+            <button type="button" class="ctrl-pill" id="btnHide" title="Hide Controls (H)">Hide UI</button>
+            <button type="button" class="ctrl-btn" id="btnFullscreen" title="Fullscreen (F)" aria-label="Toggle Fullscreen">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square">
+                <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="scrubber-wrap" id="scrubberWrap">
+          <div class="scrubber-track">
+            <div class="scrubber-fill" id="scrubberFill"></div>
+            <div class="scrubber-ticks" aria-hidden="true">
+              <span style="left: 2%" data-label="01 LINE"></span>
+              <span style="left: 25.9%" data-label="02 GLOBE"></span>
+              <span style="left: 55.9%" data-label="03 CITY"></span>
+              <span style="left: 78.2%" data-label="04 FINALE"></span>
+            </div>
+            <div class="scrubber-thumb" id="scrubberThumb"></div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="audio-prompt" id="audioPrompt" aria-label="Enable Audio">
+        <span class="audio-dot" aria-hidden="true"></span>
+        <span>CLICK FOR SOUND · 120 BPM</span>
+      </button>
+
+      <div class="toast hidden" id="toast">Controls hidden — press H or move cursor to bottom</div>
+    </div>
+  </main>
+
+  <script src="audio.js"></script>
+  <script src="promo.js"></script>
+</body>
+</html>

@@ -1,0 +1,374 @@
+:root {
+  --theater-bg: #0b0c0e;
+  --ctrl-bg: rgba(14, 17, 22, 0.78);
+  --ctrl-border: rgba(255, 255, 255, 0.14);
+  --ctrl-ink: #f4f4f1;
+  --ctrl-muted: rgba(244, 244, 241, 0.62);
+  --accent: #0047ab;
+  --accent-bright: #3b82f6;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--theater-bg);
+  color: var(--ctrl-ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.theater {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #16181d 0%, #090a0c 72%);
+}
+
+/* Exact 16:9 locked container fitting within any viewport */
+.stage-wrap {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  background: #f4f4f1;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+#stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Auto-hiding minimal control bar */
+.controls {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  padding: 10px 14px 12px;
+  background: var(--ctrl-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--ctrl-border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 20;
+}
+
+.controls.is-hidden {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+}
+
+.controls-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.controls-left,
+.controls-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctrl-btn,
+.ctrl-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ctrl-ink);
+  border-radius: 4px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ctrl-btn {
+  width: 28px;
+}
+
+.ctrl-pill {
+  padding: 0 9px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.ctrl-primary {
+  background: var(--accent);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.ctrl-btn:hover,
+.ctrl-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.ctrl-primary:hover {
+  background: #0a56c2;
+}
+
+.timecode {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ctrl-ink);
+  margin-left: 4px;
+}
+
+.act-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ctrl-muted);
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+
+.scrubber-wrap {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.scrubber-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+}
+
+.scrubber-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: #4b91ff;
+  border-radius: 2px;
+}
+
+.scrubber-ticks span {
+  position: absolute;
+  top: -4px;
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.scrubber-ticks span::after {
+  content: attr(data-label);
+  position: absolute;
+  top: -13px;
+  left: 4px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.48);
+  white-space: nowrap;
+}
+
+.scrubber-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.toast {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 4px;
+  background: rgba(14, 17, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ctrl-ink);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.audio-prompt {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 4px;
+  background: rgba(14, 17, 22, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--ctrl-ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  z-index: 25;
+  transition: opacity 0.25s ease, transform 0.25s ease, background 0.15s ease;
+}
+
+.audio-prompt:hover {
+  background: rgba(0, 71, 171, 0.92);
+}
+
+.audio-prompt.is-hidden {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+
+.audio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4b91ff;
+  box-shadow: 0 0 8px rgba(75, 145, 255, 0.85);
+}
+
+/* Finale clickable logo & brand lockup -> GitHub repository */
+.finale-repo-link {
+  position: absolute;
+  left: 22%;
+  top: 32%;
+  width: 56%;
+  height: 39%;
+  z-index: 15;
+  display: block;
+  text-decoration: none;
+  color: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.finale-repo-link.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.finale-logo-ring {
+  position: absolute;
+  left: 50%;
+  top: 13.87%;
+  height: 21.84%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%) scale(0.92);
+  border-radius: 18%;
+  border: 1px solid rgba(255, 255, 255, 0);
+  background: rgba(255, 255, 255, 0);
+  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    background 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.finale-repo-link:hover .finale-logo-ring,
+.finale-repo-link:focus-visible .finale-logo-ring {
+  transform: translate(-50%, -50%) scale(1);
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.2);
+}
+
+.finale-cta {
+  position: absolute;
+  left: 50%;
+  top: 85.56%;
+  transform: translate(-50%, -50%) translateY(6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.55em 1.25em;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.86);
+  font-family: var(--mono);
+  font-size: clamp(9px, 0.82vw, 13px);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.finale-repo-link.is-cta-visible .finale-cta {
+  opacity: 1;
+  transform: translate(-50%, -50%) translateY(0);
+}
+
+.finale-repo-link.is-hud-hidden .finale-cta {
+  opacity: 0;
+}
+
+.finale-repo-link:hover .finale-cta,
+.finale-repo-link:focus-visible .finale-cta {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.72);
+  color: #ffffff;
+}
+
+.finale-cta-arrow {
+  display: inline-block;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.finale-repo-link:hover .finale-cta-arrow,
+.finale-repo-link:focus-visible .finale-cta-arrow {
+  transform: translate(2px, -2px);
+}
