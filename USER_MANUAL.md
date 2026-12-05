@@ -1,4 +1,4 @@
-> **[← Back to Architecture & Overview](./README.md)** | **User Manual & Operational Guide (Current)**
+> **[← Back to Architecture & Overview](./docs/README.md)** | **User Manual & Operational Guide (Current)**
 
 # Supply Chain Workspace — Complete Operational Manual
 
