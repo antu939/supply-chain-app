@@ -614,19 +614,36 @@ function loadLegacyWorkspace() {
 }
 
 /* ------------------------------- Export / Import -------------------------- */
-function exportProjectData(){
+async function exportProjectData(){
   const stamp=new Date().toISOString().replace(/[:.]/g,"-").slice(0,19);
-  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json;charset=utf-8"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download=`BOM_backup_${stamp}.json`;
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
-  notify("Backup exported");
+  const content=JSON.stringify(state,null,2);
+  const filename=`BOM_backup_${stamp}.json`;
+  try {
+    if (window.SCBridge?.saveTextFile) {
+      const res = await window.SCBridge.saveTextFile({
+        source: "bom",
+        title: "Export BOM Backup",
+        defaultName: filename,
+        filterName: "JSON Files",
+        extensions: ["json"],
+        content,
+        mimeType: "application/json;charset=utf-8"
+      });
+      if (res?.saved) notify("Backup exported");
+      return;
+    }
+    const blob=new Blob([content],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=filename;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    notify("Backup exported");
+  } catch (e) {
+    notify("Export failed: " + (e?.message || String(e)));
+  }
 }
-async function importProjectDataFile(file){
-  if(!file)return;
-  if(file.size>30*1024*1024)throw Error("File exceeds 30 MB limit");
-  const parsed=JSON.parse(await file.text());
+async function importProjectDataText(rawText, fileName){
+  const parsed=JSON.parse(String(rawText||""));
   const incoming=validateState(parsed);
   const totalNodes=Object.keys(incoming.nodes).length;
   const duplicateCount=duplicateCompanyGroups(incoming).length;
@@ -649,7 +666,12 @@ async function importProjectDataFile(file){
       undoStack=[];redoStack=[];
       if (doc()) requestAnimationFrame(fitView);
       notify("Backup imported");
-    },{submit:"Import",subtitle:file.name});
+    },{submit:"Import",subtitle:fileName||""});
+}
+async function importProjectDataFile(file){
+  if(!file)return;
+  if(file.size>30*1024*1024)throw Error("File exceeds 30 MB limit");
+  await importProjectDataText(await file.text(), file.name);
 }
 
 /* ------------------------------- Links ------------------------------------ */

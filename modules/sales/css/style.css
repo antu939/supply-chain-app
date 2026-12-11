@@ -185,20 +185,6 @@ a { color: var(--accent); text-decoration: none; }
 .brand-copy { display: flex; flex-direction: column; line-height: 1.18; }
 .brand-copy strong { font-size: 13.5px; font-weight: 650; }
 .brand-copy small { font-size: 9.5px; color: var(--muted); letter-spacing: .14em; margin-top: 2px; }
-.sku-chip {
-  margin-left: 6px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: 11.5px;
-  font-weight: 550;
-  white-space: nowrap;
-}
-.sku-chip:hover { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
-
 .mainnav {
   display: flex;
   align-items: center;
@@ -784,6 +770,7 @@ dialog::backdrop { background: rgba(16, 26, 20, .32); backdrop-filter: blur(2px)
 .dialog-heading h2 { font-size: 16px; font-weight: 650; }
 .dialog-subtitle { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 .dialog-body { padding: 16px 20px; overflow: auto; }
+.field-validation-error { display: block; color: var(--danger); font-size: 12px; }
 .dialog-error { padding: 0 20px; color: var(--danger); font-size: 11.5px; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); background: var(--surface-2); }
 
@@ -808,15 +795,10 @@ body.is-embedded .appbar {
   height: 46px;
   background: var(--surface-2);
 }
-body.is-embedded .appbar .brand-mark,
-body.is-embedded .appbar .brand-copy,
+body.is-embedded .appbar .brand,
 body.is-embedded .appbar .save-state {
   display: none;
 }
-body.is-embedded .appbar .sku-chip {
-  margin-left: 0;
-}
-
 /* 轻量 BOM 总装厂选用样式（阶段二） */
 .entity-tile.is-bom-candidate {
   border-style: dashed;

@@ -575,6 +575,57 @@
 
     if (msg.type === Bridge.MESSAGE_TYPES.NAVIGATE_SHELL && msg.payload?.route) {
       navigate(msg.payload.route);
+      return;
+    }
+
+    if (
+      msg.type === Bridge.MESSAGE_TYPES.FILE_SAVE_REQUEST ||
+      msg.type === Bridge.MESSAGE_TYPES.FILE_OPEN_REQUEST
+    ) {
+      const payload = msg.payload || {};
+      const requestId = payload.requestId;
+      const frame = state.frames[source];
+      const invoke = global.__TAURI__?.core?.invoke;
+      if (!requestId || !frame) return;
+      if (typeof invoke !== "function") {
+        Bridge.postToFrame(frame, Bridge.MESSAGE_TYPES.FILE_RESPONSE, {
+          requestId,
+          ok: false,
+          error: "Desktop file API is unavailable"
+        });
+        return;
+      }
+      const isSave = msg.type === Bridge.MESSAGE_TYPES.FILE_SAVE_REQUEST;
+      const cmd = isSave ? "save_text_file" : "open_text_file";
+      const args = isSave
+        ? {
+            title: payload.title || "Save File",
+            defaultName: payload.defaultName || "backup.json",
+            filterName: payload.filterName || "JSON Files",
+            extensions: Array.isArray(payload.extensions) ? payload.extensions : ["json"],
+            content: String(payload.content ?? "")
+          }
+        : {
+            title: payload.title || "Open File",
+            filterName: payload.filterName || "JSON Files",
+            extensions: Array.isArray(payload.extensions) ? payload.extensions : ["json"],
+            maxBytes: typeof payload.maxBytes === "number" ? payload.maxBytes : null
+          };
+      Promise.resolve(invoke(cmd, args))
+        .then(result => {
+          Bridge.postToFrame(frame, Bridge.MESSAGE_TYPES.FILE_RESPONSE, {
+            requestId,
+            ok: true,
+            result
+          });
+        })
+        .catch(err => {
+          Bridge.postToFrame(frame, Bridge.MESSAGE_TYPES.FILE_RESPONSE, {
+            requestId,
+            ok: false,
+            error: err?.message || String(err)
+          });
+        });
     }
   });
 

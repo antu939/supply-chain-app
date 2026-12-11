@@ -838,31 +838,6 @@
         break;
       }
 
-      /* ================= Product SKU Registration (On-Demand) ================= */
-      case "product.save": {
-        const name = String(p.name || "").trim();
-        const skuCode = String(p.skuCode || "").trim();
-        if (!name) throw new Error("Enter a product name");
-        if (!skuCode) throw new Error("Enter a SKU code");
-        const pid = (targetId && ws.products[targetId]) ? targetId : (p.productId || skuCode);
-        const existing = ws.products[pid] || {};
-        ws.products[pid] = {
-          productId: pid,
-          skuCode,
-          name,
-          unit: String(p.unit || existing.unit || "units").trim() || "units",
-          bomDiagramId: p.bomDiagramId !== undefined ? p.bomDiagramId : (existing.bomDiagramId || null),
-          bomMaterialId: p.bomMaterialId !== undefined ? p.bomMaterialId : (existing.bomMaterialId || null),
-          bomVersion: existing.bomVersion || null,
-          unitManufacturingCost: TS.requireNumber(p.unitManufacturingCost === undefined
-            ? existing.unitManufacturingCost ?? 0 : p.unitManufacturingCost, "unitManufacturingCost"),
-          costSource: p.unitManufacturingCost !== undefined ? "user_input" : (existing.costSource || "user_input"),
-          note: String(p.note ?? existing.note ?? "")
-        };
-        ws.activeProductId = pid;
-        break;
-      }
-
       /* ================= Workspace Settings ================= */
       case "workspace.settings.update": {
         if (p.viewHorizonDays !== undefined) {

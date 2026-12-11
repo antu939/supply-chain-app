@@ -51,7 +51,24 @@ const actions = {
     loadLegacyWorkspace();
   },
   "export-data": exportProjectData,
-  "import-data": () => $("#importDataInput")?.click(),
+  "import-data": async () => {
+    if (window.SCBridge?.hasNativeFileIO?.()) {
+      try {
+        const res = await window.SCBridge.openTextFile({
+          source: "bom",
+          title: "Import BOM Backup",
+          filterName: "JSON Files",
+          extensions: ["json"],
+          maxBytes: 30 * 1024 * 1024
+        });
+        if (res?.file) await importProjectDataText(res.file.content, res.file.name);
+      } catch (e) {
+        notify("Import failed: " + (e?.message || "Invalid file"));
+      }
+      return;
+    }
+    $("#importDataInput")?.click();
+  },
   "toggle-more": () => {
     ui.moreOpen = !ui.moreOpen;
     $("#moreMenu").classList.toggle("hidden", !ui.moreOpen);

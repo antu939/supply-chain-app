@@ -1108,6 +1108,7 @@ dialog::backdrop { background: rgba(16, 26, 20, .34); backdrop-filter: blur(2px)
 .dialog-heading h2 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
 .dialog-subtitle { margin-top: 3px; font-size: 11px; color: var(--muted); }
 .dialog-body { padding: 20px 22px 8px; overflow: auto; }
+.field-validation-error { display: block; color: var(--danger); font-size: 12px; }
 .dialog-error { margin: 0; padding: 0 22px; color: var(--danger); font-size: 11.5px; }
 .dialog-error:not(:empty) { padding-bottom: 6px; }
 .dialog-foot { display: flex; align-items: center; gap: 8px; padding: 13px 20px; border-top: 1px solid var(--line); background: #fafaf8; }

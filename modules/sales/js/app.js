@@ -15,7 +15,6 @@
 
   let storageError = null;
   let savedWorkspaceText = null;
-  let bomCatalog = WM.readLinkedBomCatalog({ allowBuiltinFallback: false });
   let bomFactories = WM.readBomFinalAssemblyFactories();
   let workspace = loadInitialWorkspace();
   let currentSim = null;
@@ -42,7 +41,7 @@
 
   const ui = {
     view: "dashboard", // dashboard | supply | logistics | market
-    panel: null,       // { kind: "shipment"|"node"|"batch"|"lanes"|"bom"|"facts", id? }
+    panel: null,       // { kind: "shipment"|"node"|"batch"|"lanes"|"facts", id? }
     dashFactory: "all",
     dashMarket: "all",
     supplyNodeId: null,
@@ -237,12 +236,11 @@
   function undo() { restoreHistory(false); }
   function redo() { restoreHistory(true); }
 
-  function replaceWorkspace(next, { restoreBackup = false, forceOverwrite = false, catalog = bomCatalog } = {}) {
+  function replaceWorkspace(next, { restoreBackup = false, forceOverwrite = false } = {}) {
     if (!forceOverwrite) WM.assertWorkspaceReplacement(workspace, next);
     if (next.workspaceId === workspace.workspaceId) next.revision = Math.max(next.revision, workspace.revision + 1);
     const simulation = Sim.simulateWorkspace(next, { viewHorizonDays: next.viewHorizonDays });
     if (!saveWorkspace(next, { restoreBackup })) return false;
-    bomCatalog = catalog;
     refreshBomFactoryList();
     undoStack = [];
     redoStack = [];
@@ -279,29 +277,6 @@
     dialogSubmitHandler = null;
     const dlg = $("#dialog");
     if (dlg.open) dlg.close();
-  }
-
-  function openProductSkuDialog() {
-    const existing = workspace.products[workspace.activeProductId] || Object.values(workspace.products)[0] || null;
-    openDialog({
-      title: existing ? "Edit Product / SKU" : "Register Product / SKU",
-      submitLabel: "Save",
-      bodyHtml: `
-        <div class="form-grid">
-          <label class="span-2"><span>Product Name</span><input name="name" value="${esc(existing?.name || "")}" placeholder="Enter product name" required></label>
-          <label><span>Sales SKU</span><input name="skuCode" value="${esc(existing?.skuCode || "")}" placeholder="Enter SKU code" required></label>
-          <label><span>Unit</span><input name="unit" value="${esc(existing?.unit || "")}" placeholder="units / pcs / sets"></label>
-          <label class="span-2"><span>Unit Mfg Cost ($)</span><input name="unitManufacturingCost" type="number" min="0" step="any" value="${existing?.unitManufacturingCost ?? 0}"></label>
-        </div>`,
-      onSubmit(fd) {
-        return dispatch("product.save", existing?.productId || "", {
-          name: fd.get("name"),
-          skuCode: fd.get("skuCode"),
-          unit: fd.get("unit"),
-          unitManufacturingCost: fd.get("unitManufacturingCost")
-        }, { toast: "Product SKU saved" }).ok;
-      }
-    });
   }
 
   function openNewMarketDialog() {
@@ -976,6 +951,50 @@
     });
   }
 
+  function bindCsvFileInput(fIn, area, title) {
+    if (!fIn) return;
+    if (global.SCBridge?.hasNativeFileIO?.()) {
+      const wrap = document.createElement("div");
+      wrap.style.display = "flex";
+      wrap.style.alignItems = "center";
+      wrap.style.gap = "8px";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn";
+      btn.textContent = "Choose CSV File…";
+      const label = document.createElement("span");
+      label.className = "small";
+      label.textContent = "No file chosen";
+      btn.addEventListener("click", () => {
+        global.SCBridge.openTextFile({
+          source: "sales",
+          title: title || "Import CSV",
+          filterName: "CSV Files",
+          extensions: ["csv", "txt"],
+          maxBytes: 10 * 1024 * 1024
+        }).then(res => {
+          if (res?.file) {
+            if (area) area.value = String(res.file.content || "");
+            label.textContent = res.file.name || "Selected";
+          }
+        }).catch(err => {
+          notify(err?.message || String(err), true);
+        });
+      });
+      wrap.appendChild(btn);
+      wrap.appendChild(label);
+      fIn.replaceWith(wrap);
+      return;
+    }
+    fIn.addEventListener("change", () => {
+      const f = fIn.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { if (area) area.value = String(r.result || ""); };
+      r.readAsText(f);
+    });
+  }
+
   function openDailyCsvDialog(curveId) {
     const sku = workspace.activeProductId || "";
     openDialog({
@@ -990,14 +1009,7 @@
         return dispatch("timeseries.importCsv", curveId, { csvText: fd.get("csvText"), expectedSku: sku || undefined }, { toast: "CSV imported" }).ok;
       }
     });
-    const fIn = $("#dialogBody [data-csv-file]"), area = $("#dialogBody textarea[name='csvText']");
-    fIn?.addEventListener("change", () => {
-      const f = fIn.files?.[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = () => { if (area) area.value = String(r.result || ""); };
-      r.readAsText(f);
-    });
+    bindCsvFileInput($("#dialogBody [data-csv-file]"), $("#dialogBody textarea[name='csvText']"), "Import Daily CSV");
   }
 
   function openShipmentsCsvDialog() {
@@ -1013,14 +1025,7 @@
         return dispatch("shipment.batchImport", "", { csvText: fd.get("csvText") }, { toast: "Shipments imported" }).ok;
       }
     });
-    const fIn = $("#dialogBody [data-csv-file]"), area = $("#dialogBody textarea[name='csvText']");
-    fIn?.addEventListener("change", () => {
-      const f = fIn.files?.[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = () => { if (area) area.value = String(r.result || ""); };
-      r.readAsText(f);
-    });
+    bindCsvFileInput($("#dialogBody [data-csv-file]"), $("#dialogBody textarea[name='csvText']"), "Import Shipments CSV");
   }
 
   /* =========================================================================
@@ -1054,12 +1059,9 @@
   }
 
   function renderAppbar() {
-    const prod = workspace.products[workspace.activeProductId] || Object.values(workspace.products)[0] || null;
     document.querySelectorAll(".mainnav [data-nav]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.nav === ui.view);
     });
-    const skuPill = $("#brandSku");
-    if (skuPill) skuPill.textContent = prod ? `${prod.name} · ${prod.skuCode}` : "No Product";
     $("#undoBtn").disabled = undoStack.length === 0;
     $("#redoBtn").disabled = redoStack.length === 0;
 
@@ -1106,55 +1108,12 @@
     Inspector.renderPanel(panelEl, {
       workspace,
       simulation: currentSim,
-      bomCatalog,
       panel: ui.panel,
       onClose: () => { ui.panel = null; renderDrawer(); },
       onDispatch: (type, tid, payload, o) => dispatch(type, tid, payload, o),
       onOpenDialog: opts => openDialog(opts),
       onOpenNewShipment: pre => openNewShipmentDialog(pre),
-      onOpenNewLane: id => openLaneDialog(id),
-      onOpenBomDrawer: () => { ui.panel = { kind: "bom" }; renderDrawer(); },
-      onSyncBom: () => {
-        bomCatalog = WM.readLinkedBomCatalog({ allowBuiltinFallback: workspace.dataSourceMode === "demo" });
-        refreshBomFactoryList();
-        const rawBom = workspace.dataSourceMode === "demo" ? null : WM.readRawBomFromStorage();
-        const synced = WM.syncLinkedBomFactoryNames(WM.clone(workspace), bomFactories, rawBom);
-        if (synced.changed) {
-          if (!saveWorkspace(synced.workspace)) return;
-          recomputeSim();
-        }
-        renderAll({ preserveViewShell: true });
-        notify("Synced BOM assembly factories (read-only)");
-      },
-      onImportBom: () => $("#importBomInput")?.click(),
-      onEditProductSku: () => openProductSkuDialog(),
-      onOpenBomModule: () => {
-        if (global.SalesHostBridge?.isEmbedded) {
-          global.SalesHostBridge.postToShell("sc:navigate-shell", { route: "bom" });
-        } else {
-          global.open("../bom/index.html", "_blank", "noopener");
-        }
-      },
-      onEditMfgCost: () => {
-        const prod = workspace.products[workspace.activeProductId];
-        if (!prod) { openProductSkuDialog(); return; }
-        openDialog({
-          title: "Set Unit Manufacturing Cost",
-          subtitle: prod.name,
-          submitLabel: "Save Cost",
-          bodyHtml: `
-            <div class="form-grid">
-              <label class="span-2"><span>Unit Manufacturing Cost ($)</span>
-                <input name="unitManufacturingCost" type="number" min="0" step="any" value="${prod.unitManufacturingCost ?? 0}" required>
-              </label>
-            </div>`,
-          onSubmit(fd) {
-            const res = dispatch("workspace.settings.update", "", { unitManufacturingCost: fd.get("unitManufacturingCost") }, { toast: "Unit manufacturing cost updated" });
-            if (res && res.ok === false) throw new Error(res.error || "Failed to update cost");
-            return true;
-          }
-        });
-      }
+      onOpenNewLane: id => openLaneDialog(id)
     });
   }
 
@@ -1316,9 +1275,7 @@
       if (!ui.marketNodeId || !workspace.nodes[ui.marketNodeId]) { notify("Add at least one target market first"); openNewMarketDialog(); }
       else { ui.panel = { kind: "node", id: ui.marketNodeId }; renderDrawer(); }
     }
-    else if (act === "edit-product-sku") openProductSkuDialog();
     else if (act === "open-lanes") { ui.panel = { kind: "lanes" }; renderDrawer(); }
-    else if (act === "open-bom") { ui.panel = { kind: "bom" }; renderDrawer(); }
     else if (act === "open-facts") { ui.panel = { kind: "facts" }; renderDrawer(); }
     else if (act === "import-shipments-csv") openShipmentsCsvDialog();
     else if (act === "dismiss-migration") dispatch("workspace.settings.update", "", { dismissMigrationNotice: true }, { skipUndo: true });
@@ -1326,24 +1283,56 @@
     else if (act === "new-blank-live") {
       try {
         const next = WM.createLiveWorkspaceFromShared(readSharedRegistry(), WM.readRawBomFromStorage());
-        const catalog = WM.readLinkedBomCatalog({ allowBuiltinFallback: false });
-        if (replaceWorkspace(next, { catalog })) notify("Created blank workspace");
+        if (replaceWorkspace(next)) notify("Created blank workspace");
       } catch (err) { notify(err.message, true); }
     }
     else if (act === "export-world") {
-      const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `sales-supply-chain-${workspace.activeProductId || "workspace"}-${currentSim.today}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      notify("Exported backup (JSON)");
+      const content = JSON.stringify(workspace, null, 2);
+      const filename = `sales-supply-chain-${workspace.activeProductId || "workspace"}-${currentSim.today}.json`;
+      if (global.SCBridge?.saveTextFile) {
+        global.SCBridge.saveTextFile({
+          source: "sales",
+          title: "Export Sales Backup",
+          defaultName: filename,
+          filterName: "JSON Files",
+          extensions: ["json"],
+          content,
+          mimeType: "application/json;charset=utf-8"
+        }).then(res => {
+          if (res?.saved) notify("Exported backup (JSON)");
+        }).catch(err => {
+          notify(`Export failed: ${err?.message || String(err)}`, true);
+        });
+      } else {
+        const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        notify("Exported backup (JSON)");
+      }
     }
-    else if (act === "import-world") $("#importWorldInput")?.click();
-    else if (act === "import-bom") $("#importBomInput")?.click();
+    else if (act === "import-world") {
+      if (global.SCBridge?.hasNativeFileIO?.()) {
+        global.SCBridge.openTextFile({
+          source: "sales",
+          title: "Import Sales Backup",
+          filterName: "JSON Files",
+          extensions: ["json"],
+          maxBytes: 30 * 1024 * 1024
+        }).then(res => {
+          if (res?.file) importWorkspaceJsonText(res.file.content, res.file.name);
+        }).catch(err => {
+          notify(err?.message || String(err), true);
+        });
+      } else {
+        $("#importWorldInput")?.click();
+      }
+    }
   });
 
   // Dashboard filters & Logistics live search (surgical updates — NEVER resets scroll or blurs input!)
@@ -1386,74 +1375,47 @@
     }
   });
 
+  function importWorkspaceJsonText(rawText, fileName) {
+    try {
+      const text = String(rawText || "");
+      const parsed = JSON.parse(text);
+      const next = WM.validateWorkspace(parsed, { backupKey: WM.LEGACY_V1_BACKUP_KEY });
+      const commitImport = (forceOverwrite = false) => {
+        if (!replaceWorkspace(next, { restoreBackup: true, forceOverwrite })) return false;
+        if (parsed.version === 1) {
+          try { localStorage.setItem(WM.LEGACY_V1_BACKUP_KEY, text); } catch (_) {}
+        }
+        notify(workspace.migrationNotice ? "Migrated legacy V1 backup" : "Backup imported");
+        return true;
+      };
+      try {
+        commitImport(false);
+      } catch (replaceErr) {
+        openDialog({
+          title: "Overwrite Sales Data",
+          subtitle: fileName || "",
+          submitLabel: "Overwrite",
+          bodyHtml: `<p class="small">This workspace contains confirmed records. Importing will overwrite all current Sales data.</p>`,
+          onSubmit() {
+            try {
+              return commitImport(true);
+            } catch (err) {
+              notify(err.message, true);
+              return false;
+            }
+          }
+        });
+      }
+    } catch (err) {
+      notify(err.message, true);
+    }
+  }
+
   $("#importWorldInput")?.addEventListener("change", ev => {
     const f = ev.target.files?.[0];
     if (!f) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const rawText = String(reader.result || "");
-        const parsed = JSON.parse(rawText);
-        const next = WM.validateWorkspace(parsed, { backupKey: WM.LEGACY_V1_BACKUP_KEY });
-        const commitImport = (forceOverwrite = false) => {
-          if (!replaceWorkspace(next, { restoreBackup: true, forceOverwrite })) return false;
-          if (parsed.version === 1) {
-            try { localStorage.setItem(WM.LEGACY_V1_BACKUP_KEY, rawText); } catch (_) {}
-          }
-          notify(workspace.migrationNotice ? "Migrated legacy V1 backup" : "Backup imported");
-          return true;
-        };
-        try {
-          commitImport(false);
-        } catch (replaceErr) {
-          openDialog({
-            title: "Overwrite Sales Data",
-            subtitle: f.name || "",
-            submitLabel: "Overwrite",
-            bodyHtml: `<p class="small">This workspace contains confirmed records. Importing will overwrite all current Sales data.</p>`,
-            onSubmit() {
-              try {
-                return commitImport(true);
-              } catch (err) {
-                notify(err.message, true);
-                return false;
-              }
-            }
-          });
-        }
-      } catch (err) {
-        notify(err.message, true);
-      }
-    };
-    reader.readAsText(f);
-    ev.target.value = "";
-  });
-
-  $("#importBomInput")?.addEventListener("change", ev => {
-    const f = ev.target.files?.[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const cat = WM.extractBomCatalog(JSON.parse(String(reader.result || "")), `imported:${f.name}`);
-        if (!cat) throw new Error("Please select a valid BOM JSON export (format: bom-flow)");
-        const next = WM.clone(workspace);
-        const p = cat.products[0];
-        if (p) {
-          next.products[p.skuCode] = {
-            productId: p.skuCode, skuCode: p.skuCode, name: p.name, unit: p.unit || "units",
-            bomDiagramId: p.diagramId, bomMaterialId: p.materialId, bomVersion: p.bomVersion,
-            unitManufacturingCost: workspace.products[workspace.activeProductId]?.unitManufacturingCost ?? 185,
-            costSource: "bom_linked", note: p.note || ""
-          };
-          next.activeProductId = p.skuCode;
-        }
-        if (!saveWorkspace(next)) return;
-        bomCatalog = cat;
-        renderAll({ preserveViewShell: true });
-        notify(`Linked BOM file "${f.name}" (read-only)`);
-      } catch (err) { notify(err.message, true); }
-    };
+    reader.onload = () => importWorkspaceJsonText(reader.result, f.name);
     reader.readAsText(f);
     ev.target.value = "";
   });
@@ -1481,7 +1443,6 @@
 
   global.SC.AppBridge = {
     reloadFromStorage() {
-      bomCatalog = WM.readLinkedBomCatalog({ allowBuiltinFallback: false });
       refreshBomFactoryList();
       const next = loadInitialWorkspace(workspace);
       if (storageError) {
@@ -1516,7 +1477,6 @@
         notify("Unable to read local data", true);
         return false;
       }
-      bomCatalog = WM.readLinkedBomCatalog({ allowBuiltinFallback: workspace.dataSourceMode === "demo" });
       const prevSig = JSON.stringify(bomFactories);
       refreshBomFactoryList();
       const listChanged = JSON.stringify(bomFactories) !== prevSig;
@@ -1571,7 +1531,7 @@
     loadDemoDirect() {
       try {
         const catalog = WM.readLinkedBomCatalog({ allowBuiltinFallback: true });
-        if (!replaceWorkspace(Demo.createDemoWorkspace(catalog), { catalog })) return false;
+        if (!replaceWorkspace(Demo.createDemoWorkspace(catalog))) return false;
         notify("Loaded demo dataset");
         return true;
       } catch (err) {

@@ -23,7 +23,6 @@
         </svg>
       </span>
       <span class="brand-copy"><strong>Sales Workspace</strong></span>
-      <button type="button" class="sku-chip" id="brandSku" data-app-action="open-bom" title="View Product & BOM">No Product</button>
     </div>
 
     <nav class="mainnav" aria-label="Primary Views">
@@ -56,13 +55,11 @@
           <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg>
         </button>
         <div class="menu hidden" id="moreMenu" role="menu">
-          <button type="button" role="menuitem" data-app-action="open-bom">Product &amp; BOM Reference…</button>
           <button type="button" role="menuitem" data-app-action="open-lanes">Shipping Lanes…</button>
           <button type="button" role="menuitem" data-app-action="open-facts">Confirmed Facts Ledger…</button>
           <div class="menu-sep" role="separator"></div>
           <button type="button" role="menuitem" data-app-action="export-world">Export Backup (JSON)</button>
           <button type="button" role="menuitem" data-app-action="import-world">Import Backup (JSON)</button>
-          <button type="button" role="menuitem" data-app-action="import-bom">Link BOM JSON (Read-only)</button>
         </div>
       </div>
     </div>
@@ -97,9 +94,9 @@
 </dialog>
 
 <input id="importWorldInput" type="file" accept=".json,application/json" hidden>
-<input id="importBomInput" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+<script src="../../shared/form-validation.js"></script>
 <script src="../../shared/bridge.js"></script>
 <script src="../../shared/bom-factories.js"></script>
 <script src="js/timeseries.js"></script>

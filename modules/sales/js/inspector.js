@@ -63,18 +63,12 @@
     const {
       workspace,
       simulation,
-      bomCatalog,
       panel,
       onClose,
       onDispatch,
       onOpenDialog,
       onOpenNewShipment,
-      onOpenNewLane,
-      onSyncBom,
-      onImportBom,
-      onEditProductSku,
-      onOpenBomModule,
-      onEditMfgCost
+      onOpenNewLane
     } = ctx;
     if (!panel) return;
 
@@ -567,69 +561,7 @@
       panelEl.querySelectorAll("[data-del-lane]").forEach(btn => btn.addEventListener("click", () => onDispatch("lane.delete", btn.dataset.delLane, {}, { toast: "Lane deleted" })));
     }
 
-    /* ================= 5. BOM READ-ONLY REFERENCE ================= */
-    else if (panel.kind === "bom") {
-      const prod = workspace.products[workspace.activeProductId] || Object.values(workspace.products)[0] || null;
-      const bomProd = bomCatalog?.products?.find(p => prod?.bomDiagramId && p.diagramId === prod.bomDiagramId) || bomCatalog?.products?.[0] || null;
-      const sharedFactories = (bomProd?.factories?.length ? bomProd.factories : (bomCatalog?.factories || []))
-        .filter(f => f.status !== "archived");
-      const rootCompName = bomProd?.rootCompanyName
-        || (bomCatalog?.companies?.find(c => c.isFinalAssembler)?.name)
-        || bomCatalog?.companies?.[0]?.name
-        || "—";
-      const compBadge = st => st === "qualified" ? `<span class="badge accent">Compliant</span>`
-        : st === "risk" ? `<span class="badge ochre">At Risk</span>`
-        : st === "severe" ? `<span class="badge danger">Severe</span>`
-        : `<span class="badge subtle">Unverified</span>`;
-
-      panelEl.innerHTML = `
-        ${headHtml("B", "BOM & Product Reference", prod ? `${prod.name} (${prod.skuCode})` : "No Product / SKU", `<span class="badge ${bomProd ? "accent" : "subtle"}">${bomProd ? `BOM v${bomProd.bomVersion || 7}` : "No Linked BOM"}</span>`)}
-        <div class="panel-body">
-          <div class="panel-actions">
-            <button type="button" class="btn small" data-insp="sync-bom">Sync Local Entities</button>
-            <button type="button" class="btn small" data-insp="edit-sku">${prod ? "Edit SKU" : "+ Register SKU"}</button>
-            <button type="button" class="btn small" data-insp="import-bom">Import BOM</button>
-            <button type="button" class="btn small primary" data-insp="open-bom-mod">Open BOM ↗</button>
-          </div>
-          <section class="panel-section">
-            <dl class="info-rows">
-              <div class="info-row"><dt>Final Assembler</dt><dd>${esc(rootCompName)}</dd></div>
-              <div class="info-row"><dt>Product / SKU</dt><dd>${prod ? `${esc(prod.name)} · <code>${esc(prod.skuCode)}</code>` : '<span class="muted">Not configured</span>'}</dd></div>
-              ${prod ? `<div class="info-row"><dt>Unit Mfg Cost</dt><dd><b>${fmtMoney(prod.unitManufacturingCost)} / ${esc(prod.unit)}</b> <button type="button" class="text-btn" data-insp="edit-mfg" style="margin-left:8px">Edit</button></dd></div>` : ""}
-            </dl>
-          </section>
-          <section class="panel-section">
-            <div class="panel-section-head"><h3>Shared Factories</h3></div>
-            <div class="fact-list">
-              ${sharedFactories.length ? sharedFactories.map(f => `
-                <div class="fact-item">
-                  <strong>${esc(f.name)}</strong> <code class="small">${esc(f.id)}</code>
-                  <div class="muted small">${esc(f.location || f.city || f.companyName || "—")}</div>
-                </div>`).join("") : `<div class="empty-card">No factories</div>`}
-            </div>
-          </section>
-          <section class="panel-section">
-            <div class="panel-section-head"><h3>Top-Level BOM Components</h3></div>
-            ${bomProd?.topComponents?.length ? `
-              <table class="mini-table">
-                <thead><tr><th>Component</th><th>Qty</th><th>Supplier</th><th>Compliance</th></tr></thead>
-                <tbody>
-                  ${bomProd.topComponents.map(c => `<tr>
-                    <td><b>${esc(c.name)}</b></td><td>×${c.qty}</td><td>${esc(c.supplier)}</td><td>${compBadge(c.compliance)}</td>
-                  </tr>`).join("")}
-                </tbody>
-              </table>` : `<div class="empty-card">No BOM structure</div>`}
-          </section>
-        </div>
-      `;
-      panelEl.querySelector("[data-insp='sync-bom']")?.addEventListener("click", () => onSyncBom && onSyncBom());
-      panelEl.querySelector("[data-insp='import-bom']")?.addEventListener("click", () => onImportBom && onImportBom());
-      panelEl.querySelector("[data-insp='edit-sku']")?.addEventListener("click", () => onEditProductSku && onEditProductSku());
-      panelEl.querySelector("[data-insp='open-bom-mod']")?.addEventListener("click", () => onOpenBomModule && onOpenBomModule());
-      panelEl.querySelector("[data-insp='edit-mfg']")?.addEventListener("click", () => onEditMfgCost && onEditMfgCost());
-    }
-
-    /* ================= 6. CONFIRMED FACTS LEDGER ================= */
+    /* ================= 5. CONFIRMED FACTS LEDGER ================= */
     else if (panel.kind === "facts") {
       const kindNames = {
         production_confirmed: "Completed",
