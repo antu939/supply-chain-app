@@ -2,7 +2,7 @@
 
 # Supply Chain Workspace — Complete Operational Manual
 
-Read this before clicking randomly through the interface and assuming something is broken. This application does not guess what you meant, does not hide empty states behind fake numbers, and does not forgive skipped prerequisites. Every rule in this manual reflects the exact behavior implemented in the codebase. Follow the sequence in order.
+Please read this guide to understand the application's workflow and design principles. This application does not guess what you meant, does not hide empty states behind fake numbers, and does not forgive skipped prerequisites. Every rule in this manual reflects the exact behavior implemented in the codebase. Follow the sequence in order.
 
 ---
 
@@ -60,7 +60,7 @@ Read this before clicking randomly through the interface and assuming something 
 2. **`Sales & Operations`** (`modules/sales/`): Downstream operational planning for a single active business plan—factory production curves, production batches, proportional multi-market shipment allocation, customs/putaway milestone tracking, market demand forecasting, and daily inventory/shortfall simulation.
 3. **`AI Assistant`** (`app/ai-sidebar.js` + `shared/ai-*.js`): Optional client-side sidebar for querying or narrowly mutating workspace data via your own external OpenAI-compatible API key.
 
-### 1.2 Hard Boundaries and Non-Goals (Read Before Complaining)
+### 1.2 Scope, Design Principles, and Known Limitations
 
 This is a focused local workstation tool, not SAP, Oracle NetSuite, or a legal compliance consultancy. Do not expect features that were deliberately excluded:
 
@@ -283,7 +283,7 @@ Click **`Sales & Operations`** in the top bar. Its internal navigation has four 
 
 ### 5.1 Bridging Setup: Product SKU, Assembly Factories, and Target Markets
 
-Do not expect charts to render out of thin air. Complete these three setup actions first:
+Complete the following setup steps before generating charts.
 
 1. **Register Product / SKU (Recommended)**:
    - Click the top-left SKU chip (starts as **`No Product`**) to open **`BOM & Product Reference`**.
@@ -525,9 +525,9 @@ If you choose to test it, here is what the codebase actually provides:
 
 ---
 
-## 8. Common Mistakes & Blunt Troubleshooting
+## 8. Frequently Asked Questions & Troubleshooting
 
-| Problem You Think Is a Bug | What Actually Happened and How to Fix It |
+| Common Issue| Cause & Recommended Solution|
 | :--- | :--- |
 | **"I opened `index.html` and my BOM factories aren't showing up in Sales."** | You double-clicked `index.html` (`file://`) instead of running `python3 -m http.server 8765`, **OR** you forgot to add a Plant (`+ Add Plant`) to the company linked to your BOM `ROOT` node. Fix both, then click `Sync Local Entities` inside Sales' SKU drawer. |
 | **"The screen is completely blank on startup!"** | You have not entered any data yet. Follow the 3 steps printed right in the middle of the page. |
