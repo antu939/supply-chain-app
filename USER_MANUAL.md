@@ -10,7 +10,7 @@ Please read this guide to understand the application's workflow and design princ
 
 - [1. System Architecture, Hard Boundaries, and Non-Goals](#1-system-architecture-hard-boundaries-and-non-goals)
   - [1.1 Two-Module Architecture](#11-two-module-architecture)
-  - [1.2 Hard Boundaries and Non-Goals (Read Before Complaining)](#12-hard-boundaries-and-non-goals-read-before-complaining)
+  - [1.2 Hard Boundaries and Non-Goals](#12-Hard-Boundaries-and-Non-Goals)
   - [1.3 What Crosses Between Modules (and What Does Not)](#13-what-crosses-between-modules-and-what-does-not)
 - [2. Startup, Same-Origin Rules, and Storage Reality](#2-startup-same-origin-rules-and-storage-reality)
   - [2.1 Why Double-Clicking `index.html` Breaks the App](#21-why-double-clicking-indexhtml-breaks-the-app)
