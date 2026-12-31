@@ -1,3 +1,4 @@
+[![Download Latest Release](https://img.shields.io/badge/Download-macOS%20%7C%20Windows-0969DA?style=for-the-badge)](https://github.com/antu939/supply-chain-app/releases/latest)
 > **Architecture & Overview (Current)** | **[User Manual & Operational Guide →](../USER_MANUAL.md)**
 # Supply Chain Workbench
 
